@@ -549,12 +549,17 @@ function play(gm, seat, ids) {
   if (gm.first && !cards.some(function (x) { return x.r === 0 && x.s === 3; })) return 'Ván đầu phải có 3 bích ♠.';
   if (!beats(c, gm.top ? gm.top.combo : null)) return 'Bộ này không đè được bàn.';
   if (gm.top && gm.top.seat !== seat && isChatHeo(c, gm.top.combo) && gm.passed[seat]) return 'Bạn đã bỏ lượt nên không được chặt.';
+  if (!gm.top) gm.trick = []; // lượt mới: bắt đầu lại danh sách lá trên bàn
   if (gm.top && gm.top.seat !== seat && isChatHeo(c, gm.top.combo)) {
-    gm.cuts.push({ cutter: seat, victim: gm.top.seat, cards: gm.top.combo.cards.slice() });
+    var vIds = {};
+    gm.top.combo.cards.forEach(function (x) { vIds[x.id] = true; });
+    // under: các heo đã bị đè trong lượt này (ví dụ heo đỏ bị heo khác đè), tính vào chuỗi chặt
+    gm.cuts.push({ cutter: seat, victim: gm.top.seat, cards: gm.top.combo.cards.slice(), under: (gm.trick || []).filter(function (x) { return x.r === 12 && !vIds[x.id]; }) });
   }
   p.hand = p.hand.filter(function (x) { return ids.indexOf(x.id) < 0; });
   gm.first = false;
   gm.top = { combo: c, seat: seat };
+  gm.trick = (gm.trick || []).concat(c.cards);
   gm.lastPlay = gm.top; // lá đánh cuối cùng: vẫn hiển thị khi ván vừa kết thúc
   if (!p.hand.length) { p.out = true; p.place = gm.finished.length + 1; gm.finished.push(seat); }
   advance(gm, seat);
@@ -658,12 +663,30 @@ function settle(gm, rates) {
     nets[p.seat] -= amt; nets[winner] += amt;
     lines.push(p.name + ' còn ' + p.hand.length + ' lá, trả ' + gm.players[winner].name + ' ' + amt + 'k');
   });
+  // Chuỗi chặt: mọi khoản phạt cộng dồn vào một khoản; người bị chặt cuối cùng của chuỗi chịu,
+  // người chặt cuối cùng nhận. Mỗi lá chỉ được tính phạt một lần.
+  var chain = null;
+  function fineOf(c) { return isRed(c) ? rates.heodo : rates.heoden; }
+  function closeChain() {
+    if (!chain) return;
+    if (chain.pool > 0) {
+      nets[chain.holder] -= chain.pool; nets[chain.cutter] += chain.pool;
+      lines.push(gm.players[chain.holder].name + ' trả ' + gm.players[chain.cutter].name + ' ' + chain.pool + 'k (chuỗi chặt: ' + chain.parts.join('; ') + ')');
+    }
+    chain = null;
+  }
   gm.cuts.forEach(function (ct) {
-    var amt = 0;
-    ct.cards.forEach(function (c) { amt += isRed(c) ? rates.heodo : rates.heoden; });
-    nets[ct.victim] -= amt; nets[ct.cutter] += amt;
-    lines.push(gm.players[ct.cutter].name + ' chặt ' + ct.cards.map(cardName).join(' ') + ' của ' + gm.players[ct.victim].name + ': ' + amt + 'k');
+    if (!chain || ct.victim !== chain.cutter) { closeChain(); chain = { pool: 0, holder: ct.victim, cutter: ct.cutter, counted: {}, parts: [] }; }
+    var add = 0;
+    ct.cards.concat(ct.under || []).forEach(function (c) {
+      if (chain.counted[c.id]) return;
+      chain.counted[c.id] = true; add += fineOf(c);
+    });
+    chain.pool += add;
+    chain.parts.push(gm.players[ct.cutter].name + ' chặt ' + ct.cards.map(cardName).join(' ') + ' (' + gm.players[ct.victim].name + ')');
+    chain.holder = ct.victim; chain.cutter = ct.cutter;
   });
+  closeChain();
   // Thối 2: mỗi quân 2 còn trong tay bị tính như bị chặt 2 (đỏ/đen theo giá heo)
   gm.players.forEach(function (p) {
     if (p.seat === winner) return;

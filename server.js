@@ -91,7 +91,7 @@ function viewFor(room, me) {
       passed: Object.keys(gm.passed).filter(k => gm.passed[k]).reduce((o, k) => { o[m(+k)] = true; return o; }, {}),
       first: gm.first,
       finished: gm.finished.map(m),
-      cuts: gm.cuts.map(c => ({ cutter: m(c.cutter), victim: m(c.victim), cards: c.cards })),
+      cuts: gm.cuts.map(c => ({ cutter: m(c.cutter), victim: m(c.victim), cards: c.cards, under: c.under || [] })),
       over: gm.over && !hold, hold: hold, trangType: gm.trangType || null, mode: gm.mode,
       trang: gm.trang == null ? null : m(gm.trang),
       fair: { gameId: room.fair.gameId, commit: room.fair.commit, reveal: room.fair.reveal }
