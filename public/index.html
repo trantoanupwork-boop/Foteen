@@ -1539,7 +1539,7 @@ function settle(gm, rates) {
   gm.players.forEach(function (p) { nets[p.seat] = 0; });
   if (gm.trang !== undefined && gm.trang !== null) {
     gm.players.forEach(function (p) {
-      if (p.seat === gm.trang) return;
+      if (p.seat === gm.trang || p.absent || p.out) return;
       nets[p.seat] -= rates.trang; nets[gm.trang] += rates.trang;
       lines.push(p.name + ' trả ' + gm.players[gm.trang].name + ' ' + rates.trang + 'k (thắng trắng)');
     });
