@@ -2840,8 +2840,9 @@ return { newGame: newGame, play: play, pass: pass, removePlayer: removePlayer, b
   }
 
   // Bài của mọi người khi thắng trắng (lật úp lộ bài trong 3 giây)
-  function tlRevealHTML() {
-    var rows = [0, 1, 2, 3].filter(function (i) { return tg.players[i] && !tg.players[i].absent && tlOrder[i]; }).map(function (i) {
+  // onlyLeft: chỉ những người còn bài (dùng khi đếm lá kết thúc: ngửa bài của những người còn lại)
+  function tlRevealHTML(onlyLeft) {
+    var rows = [0, 1, 2, 3].filter(function (i) { return tg.players[i] && !tg.players[i].absent && tlOrder[i] && (!onlyLeft || tg.players[i].hand.length > 0); }).map(function (i) {
       var cards = sortHand(tg.players[i].hand).map(function (c) { return tlCardHTML(c, 'rv', 'disabled'); }).join('');
       return '<div class="tl-rv-row"><b class="tl-rv-nm">' + esc(tlOrder[i].name) + '</b><span class="tl-rv-cards">' + cards + '</span></div>';
     }).join('');
@@ -3276,7 +3277,11 @@ return { newGame: newGame, play: play, pass: pass, removePlayer: removePlayer, b
     } else {
       // Ván vừa xong: giữ nguyên các nhóm bài trên bàn (gồm lá cuối) để người chơi kịp nhìn
       $('tlLabel').textContent = tg.trang !== undefined && tg.trang !== null ? 'Thắng trắng! ' + tg.players[tg.trang].name + (tg.trangType === 'doi6' ? ' có 6 đôi' : ' có tứ quý 2') : 'Ván xong';
-      if (!trail.length) $('tlTrick').innerHTML = '';
+      if (tg.mode === 'dem' && tg.players.some(function (p) { return !p.absent && p.hand.length > 0; })) {
+        // Đếm lá: có người thắng thì ngửa bài của những người còn lại
+        $('tlLabel').textContent = 'Ván xong · bài còn lại';
+        $('tlTrick').innerHTML = tlRevealHTML(true);
+      } else if (!trail.length) $('tlTrick').innerHTML = '';
     }
 
     $('tlHand').innerHTML = sortHand(tg.players[0].hand).map(function (c) {
